@@ -14,6 +14,21 @@ COPY client/. /app/client/.
 # Move the serve.ts file to root
 RUN mv /app/client/*.ts /app/.
 
+# Bitwarden Secrets Manager CLI — optional runtime secret injection (see bws-entrypoint.sh)
+ARG TARGETARCH
+ARG BWS_VERSION=2.1.0
+RUN set -eu; \
+    case "${TARGETARCH:-amd64}" in \
+      amd64) arch=x86_64;  sum=f59ee150e42b82128d437087e9bac920053c6bfddcb960d20ce9386e5ac9bba6 ;; \
+      arm64) arch=aarch64; sum=eb0f1ae61d1c3b74244d2841233276e05c77e8be4da197ed90fc6248387005e1 ;; \
+      *) echo "unsupported arch ${TARGETARCH}"; exit 1 ;; \
+    esac; \
+    wget -q -O /tmp/bws.zip "https://github.com/bitwarden/sdk-sm/releases/download/bws-v${BWS_VERSION}/bws-${arch}-unknown-linux-musl-${BWS_VERSION}.zip"; \
+    echo "${sum}  /tmp/bws.zip" | sha256sum -c -; \
+    unzip -q /tmp/bws.zip -d /usr/local/bin; chmod 755 /usr/local/bin/bws; rm /tmp/bws.zip
+COPY --chmod=755 bws-entrypoint.sh /usr/local/bin/bws-entrypoint.sh
+ENTRYPOINT ["/usr/local/bin/bws-entrypoint.sh"]
+
 # Expose the port for the client server
 EXPOSE 443
 
